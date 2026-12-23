@@ -528,36 +528,45 @@ function gymSheet(){const s=gymStat(),g=s.g,up=p=>{put('meta','gym',p);gymSheet(
   sheetX=(k,a,b)=>{if(k==='mode')up({mode:a});if(k==='rm')up({closed:g.closed.filter(c=>!(c.from===a&&(c.to||'')===(b||'')))});if(k==='addc'){const f=$('#g_from').value,t=$('#g_to').value||f;if(!f||t<f){toast('选一下开始和结束日期');return}up({closed:[...g.closed,{from:f,to:t,name:$('#g_name').value.trim()}]})}}}
 
 /* ---------- backup: one text that carries everything ---------- */
-const hasData=()=>COLS.some(c=>c!=='meta'&&Object.keys(S[c]).length),pack=()=>JSON.stringify({app:'daka',v:1,at:Date.now(),data:S});
+const hasData=()=>COLS.some(c=>c!=='meta'&&Object.keys(S[c]).length),habOnly=d=>({tasks:{},projects:{},habits:d.habits,logs:d.logs,meta:Object.fromEntries(Object.entries(d.meta).filter(([k])=>k==='gym'))}),pack=hab=>JSON.stringify({app:hab?'daka-hab':'daka',v:1,at:Date.now(),...(hab?{data:habOnly(S)}:{data:S})});
 const tally=x=>`待办 ${Object.keys(x.tasks).length} 件，打卡 ${Object.values(x.habits).filter(h=>!h.off).length} 项，有记录的日子 ${Object.keys(x.logs).length} 天`;
 function unpack(txt){let o;try{o=JSON.parse(String(txt).trim())}catch{throw'这段文字不完整，回去重新复制一次'}
-  if(o?.app!=='daka'||!o.data)throw'这不是这个 app 的备份';const out={};
+  if(!['daka','daka-hab'].includes(o?.app)||!o.data)throw'这不是这个 app 的备份';const out={};
   for(const c of COLS){out[c]={};for(const[k,v]of Object.entries(o.data[c]||{}))if(/^[\w-]{1,80}$/.test(k)&&v&&typeof v==='object'&&!Array.isArray(v))out[c][k]=v}
-  for(const h of Object.values(out.habits))if(!ICON[h.icon])delete h.icon;return{data:out,at:+o.at||0}}
+  for(const h of Object.values(out.habits))if(!ICON[h.icon])delete h.icon;return{data:out,at:+o.at||0,only:o.app==='daka-hab'}}
 const fileName=()=>`daka-backup-${today()}.json`,backed=()=>{LS.set('backAt',Date.now());LS.set('backN',Date.now())};
-async function copyBack(){const t=$('#bk');let ok=false;try{await navigator.clipboard.writeText(t.value);ok=true}catch{t.hidden=false;t.focus();t.select();t.setSelectionRange(0,t.value.length);try{ok=document.execCommand('copy')}catch{}}
-  if(ok){t.hidden=true;backed();toast('复制好了')}else toast('没复制成，长按上面的文字全选再复制')}
+async function copyBack(hab){const t=$('#bk');t.value=pack(hab);let ok=false;try{await navigator.clipboard.writeText(t.value);ok=true}catch{t.hidden=false;t.focus();t.select();t.setSelectionRange(0,t.value.length);try{ok=document.execCommand('copy')}catch{}}
+  if(ok){t.hidden=true;if(!hab)backed();toast(hab?'打卡记录复制好了':'复制好了')}else toast('没复制成，长按上面的文字全选再复制')}
 async function fileBack(){const f=new File([pack()],fileName(),{type:'application/json'});
   if(navigator.canShare?.({files:[f]})){try{await navigator.share({files:[f]});backed();backSheet();toast('备份存好了')}catch(e){if(e.name!=='AbortError')toast('没存成，可以改用复制')}return}
   const a=document.createElement('a');a.href=URL.createObjectURL(f);a.download=f.name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),9e3);backed();backSheet();toast('备份存好了')}
 function restore(txt){let b;try{b=unpack(txt)}catch(m){toast(typeof m==='string'?m:'这份备份打不开');return}
-  if(!hasData()){take(b.data,'搬好了');return}
-  sheet('换成这份备份？',`<p>备份${b.at?`存于${nice(iso(new Date(b.at)))}`:''}：${tally(b.data)}。</p><p>手机里现在：${tally(S)}。</p><p>确定后，手机里现在的会被这份备份整个换掉。</p><div class="row"><button class="act" data-x="go">换成备份</button><button class="act alt" data-x="no">先不换</button></div>`,null,'取消');
-  sheetX=k=>k==='go'?take(b.data,'换好了'):backSheet()}
+  if(b.only){take(blend(b.data),'打卡搬好了');return}
+  const had=hasData(),todo=Object.keys(b.data.tasks).length||Object.keys(b.data.projects).length;if(!had&&!todo){take(b.data,'搬好了');return}
+  sheet('要搬哪些？',`<p>备份${b.at?`存于${nice(iso(new Date(b.at)))}`:''}：${tally(b.data)}。</p>${had?`<p>手机里现在：${tally(S)}。</p>`:''}
+  <div class="f"><button class="act" data-x="hab">只要打卡</button><span>搬习惯、打卡记录和小金库。手机里的待办不动，已经打过的卡也留着。</span></div>
+  <div class="f"><button class="act alt" data-x="go">${had?'全部换成备份':'全部都要'}</button><span>${had?'待办和打卡都换成备份里的，手机里现在的不留。':'待办、项目和打卡都搬过来。'}</span></div>`,null,'取消');
+  sheetX=k=>k==='hab'?take(blend(b.data),'打卡搬好了'):take(b.data,'搬好了')}
+// habits from a backup join what is on the phone: nothing here is lowered or removed, same-named habits become one
+function blend(d){const out=structuredClone(S),ids={};
+  for(const[k,h]of Object.entries(d.habits)){const same=out.habits[k]?k:Object.keys(S.habits).find(i=>S.habits[i].name===h.name&&S.habits[i].kind===h.kind);ids[k]=same||k;if(!same)out.habits[k]=h}
+  for(const[day,l]of Object.entries(d.logs)){const to=out.logs[day]={...l,...out.logs[day]},v={...S.logs[day]?.v};
+    for(const[k,n]of Object.entries(l.v||{})){const id=ids[k]||k;v[id]=Math.max(+v[id]||0,+n||0)}to.v=v}
+  if(d.meta.gym&&!S.meta.gym?.fee)out.meta.gym=d.meta.gym;return out}
 function take(data,msg){const old=structuredClone(S);const put1=d=>{for(const c of COLS)S[c]=raw[c]=d[c];save();render()};if(dlg.open)dlg.close();put1(data);if(badWrite){put1(old);toast('手机空间不够，没有换');return}
   LS.set('backN',Date.now());toast(`${msg}：${tally(data)}`,Object.keys(old.habits).length||Object.keys(old.tasks).length?()=>put1(old):null)}
 const pasteBox='<div class="f"><span>把复制的备份贴在这里</span><textarea id="bkin" rows="4" autocapitalize="off" autocorrect="off" spellcheck="false" style="font-size:16px"></textarea></div><div class="row"><button class="act" data-paste>放进来</button><label class="act alt" style="display:grid;place-items:center;cursor:pointer">选备份文件<input id="bkfile" type="file" accept=".json,application/json,text/plain" style="position:absolute;opacity:0;width:1px;height:1px"></label></div>';
 function backSheet(){const at=LS.get('backAt');sheet('备份',`<p>${tally(S)}。${OFF?at?`上次备份：${nice(iso(new Date(at)))}。`:'还没有备份过。':''}</p>
-  ${OFF?'<p>记录只存在这台手机里。删掉 app 或换手机之前，先存一份到“文件”或 iCloud。</p><div class="row"><button class="act" data-x="file">存成文件</button><button class="act alt" data-x="copy">复制文字</button></div>':'<p>把全部记录复制成一段文字，可以存进备忘录，以后也能贴进离线版。</p><div class="row"><button class="act" data-x="copy">复制全部记录</button></div>'}
+  ${OFF?'<p>记录只存在这台手机里。删掉 app 或换手机之前，先存一份到“文件”或 iCloud。</p><div class="row"><button class="act" data-x="file">存成文件</button><button class="act alt" data-x="copy">复制文字</button></div>':'<p>把全部记录复制成一段文字，可以存进备忘录，也能贴进离线版。</p><div class="row"><button class="act" data-x="copy">复制全部记录</button><button class="act alt" data-x="copyhab">只复制打卡</button></div>'}
   <textarea id="bk" hidden readonly rows="3" aria-label="备份内容" style="font-size:16px">${esc(pack())}</textarea>${OFF?'<h3>从备份恢复</h3>'+pasteBox:''}`,null);
-  sheetX=k=>k==='copy'?copyBack():fileBack()}
+  sheetX=k=>k==='file'?fileBack():copyBack(k==='copyhab')}
 document.addEventListener('change',async e=>{if(e.target.id==='bkfile'&&e.target.files[0])restore(await e.target.files[0].text())});
 const overdue=()=>{if(!OFF||!hasData())return false;let n=LS.get('backN');if(!n){n=Date.now();LS.set('backN',n)}return Date.now()-n>14*864e5};
 const phone=/iPhone|iPad|iPod/.test(navigator.userAgent)||navigator.maxTouchPoints>1&&/Mac/.test(navigator.userAgent),installed=navigator.standalone===true||matchMedia('(display-mode:standalone)').matches;
 let blank=false;
 function welcome(){if(!OFF||hasData()||blank)return'';
   if(phone&&!installed)return`<div class="empty" style="color:var(--ink)"><h2>先把它放到主屏幕</h2><ol style="padding-left:22px;display:grid;gap:8px"><li>点 Safari 的分享按钮</li><li>选“添加到主屏幕”</li><li>从主屏幕的新图标打开，再把记录搬进来</li></ol><p>主屏幕上的 app 和 Safari 各存各的，所以记录要在那边放。</p></div>`;
-  return`<div class="sheet" style="padding-inline:0"><h2>把原来的记录搬过来</h2><ol style="padding-left:22px;margin:0;display:grid;gap:6px"><li>打开原来在 Claude 里的那个，进“打卡”，点最下面的“备份全部记录”</li><li>点“复制全部记录”</li><li>回到这里贴上</li></ol>${pasteBox}<button class="lnk" data-blank style="justify-self:start">没有记录，从空白开始</button></div>`}
+  return`<div class="sheet" style="padding-inline:0"><h2>把原来的记录搬过来</h2><ol style="padding-left:22px;margin:0;display:grid;gap:6px"><li>打开原来在 Claude 里的那个，进“打卡”，点最下面的“备份全部记录”</li><li>点“复制全部记录”，不要旧待办就点“只复制打卡”</li><li>回到这里贴上</li></ol>${pasteBox}<button class="lnk" data-blank style="justify-self:start">没有记录，从空白开始</button></div>`}
 
 /* ---------- render + events ---------- */
 function render(){const td=tab==='todo';$('#headTodo').hidden=!td;$('#headHab').hidden=td;$('#todoTools').hidden=!td;$('#find').hidden=view!=='proj';
