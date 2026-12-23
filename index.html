@@ -8,7 +8,7 @@
 <meta name="robots" content="noindex"><meta name="theme-color" media="(prefers-color-scheme:light)" content="#cdebd2"><meta name="theme-color" media="(prefers-color-scheme:dark)" content="#1c3529">
 <meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="打卡">
 <link rel="manifest" href="manifest.webmanifest"><link rel="apple-touch-icon" href="icon-180.png"><link rel="icon" href="icon-192.png">
-<script>window.DAKA_OFFLINE=true;window.DAKA_V='12/23 19:18';if("serviceWorker"in navigator){const sw=navigator.serviceWorker,had=!!sw.controller;let fresh=false,asked=false;
+<script>window.DAKA_OFFLINE=true;window.DAKA_V='12/23 19:24';if("serviceWorker"in navigator){const sw=navigator.serviceWorker,had=!!sw.controller;let fresh=false,asked=false;
 addEventListener("load",()=>sw.register("sw.js",{updateViaCache:"none"}).then(r=>addEventListener("visibilitychange",()=>{if(!document.hidden)r.update().catch(()=>{})})).catch(()=>{}));
 // a new version loads when the app is put away or brought back, never over half-typed text
 const swap=()=>{if(fresh&&!document.querySelector("dialog[open]")&&![...document.querySelectorAll("input,textarea")].some(x=>x.type!=="file"&&x.value))location.reload()};
@@ -370,7 +370,7 @@ function vToday(){const n=today(),all=T(),open=all.filter(t=>!t.done);
   ups=open.filter(t=>!t.parent&&t.due>n&&(subs(t.id).length||t.pri===2)).sort(cmp).slice(0,4),
   un=open.filter(t=>!is.has(t.id)&&!t.due&&!loose(t)),imp=un.filter(t=>t.pri===2).slice(0,3),dn=all.filter(t=>t.done&&isDay(t.doneAt,n)).sort((a,b)=>b.doneAt-a.doneAt),left=shopLeft();
   return(hot.length?`<div class="hot"><div class="sh"><h2>先做这 ${hot.length} 件</h2></div>${hot.map(t=>row(t,{today:1})).join('')}</div>`:'')+
-  (all1.length?`<div class="next"><div class="sh"><h2>次优先做</h2>${all1.length>1&&rk.length?`<button class="lnk" data-rank>${loose1?`还有 ${loose1} 件没排 ›`:'重新排 ›'}</button>`:''}</div>${first.length?first.map((t,i)=>`<div class="rk"><span class="no">${i+1}</span>${row(t,{today:1})}</div>`).join(''):`<button class="ask" data-rank><b>请排序</b><small>今天有 ${all1.length} 件，点一点先做哪件</small></button>`}</div>`:'')+
+  (all1.length?`<div class="next"><div class="sh"><h2>今天优先做</h2>${all1.length>1&&rk.length?`<button class="lnk" data-rank>${loose1?`还有 ${loose1} 件没排 ›`:'重新排 ›'}</button>`:''}</div>${first.length?first.map((t,i)=>`<div class="rk"><span class="no">${i+1}</span>${row(t,{today:1})}</div>`).join(''):`<button class="ask" data-rank><b>请排序</b><small>今天有 ${all1.length} 件，点一点先做哪件</small></button>`}</div>`:'')+
   (late.length?`<div class="rolled"><div class="sh"><h2>之前没做完，顺延到今天</h2><span>${late.length} 件</span></div>${late.map(t=>row(t,{today:1})).join('')}</div>`:'')+
   (rk.length?fold('more','今天其他的事',more,{today:1}):sec('今天其他的事',more,'',{today:1}))+
   (!hot.length&&!td.length?'<div class="empty"><h2>今天没有压着的事</h2><p>新想到的随时记在上面。</p></div>':'')+
