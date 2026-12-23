@@ -8,11 +8,12 @@
 <meta name="robots" content="noindex"><meta name="theme-color" media="(prefers-color-scheme:light)" content="#cdebd2"><meta name="theme-color" media="(prefers-color-scheme:dark)" content="#1c3529">
 <meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="打卡">
 <link rel="manifest" href="manifest.webmanifest"><link rel="apple-touch-icon" href="icon-180.png"><link rel="icon" href="icon-192.png">
-<script>window.DAKA_OFFLINE=true;if("serviceWorker"in navigator){const sw=navigator.serviceWorker,had=!!sw.controller;let fresh=false;
+<script>window.DAKA_OFFLINE=true;window.DAKA_V='12/23 01:04';if("serviceWorker"in navigator){const sw=navigator.serviceWorker,had=!!sw.controller;let fresh=false,asked=false;
 addEventListener("load",()=>sw.register("sw.js",{updateViaCache:"none"}).then(r=>addEventListener("visibilitychange",()=>{if(!document.hidden)r.update().catch(()=>{})})).catch(()=>{}));
-// a new version waits until the app is put away with nothing half-typed, then loads
-const swap=()=>{if(fresh&&document.hidden&&!document.querySelector("dialog[open]")&&![...document.querySelectorAll("input,textarea")].some(x=>x.type!=="file"&&x.value))location.reload()};
-sw.addEventListener("controllerchange",()=>{if(had){fresh=true;swap()}});addEventListener("visibilitychange",swap)}</script>
+// a new version loads when the app is put away or brought back, never over half-typed text
+const swap=()=>{if(fresh&&!document.querySelector("dialog[open]")&&![...document.querySelectorAll("input,textarea")].some(x=>x.type!=="file"&&x.value))location.reload()};
+sw.addEventListener("controllerchange",()=>{if(had){fresh=true;if(asked)location.reload();else if(document.hidden)swap()}});addEventListener("visibilitychange",swap);
+window.dakaUpdate=async()=>{if(!navigator.onLine)throw 0;if(fresh){location.reload();return"new"}const r=await sw.getRegistration();if(!r)throw 0;await r.update();if(!r.installing&&!r.waiting&&!fresh)return"same";asked=true;if(fresh)location.reload();return"new"}}</script>
 <style>
 @font-face{font-family:Outfit;src:url(outfit.woff2) format("woff2");font-weight:100 900;font-display:swap}
 :root{color-scheme:light dark;
@@ -556,9 +557,11 @@ function blend(d){const out=structuredClone(S),ids={};
 function take(data,msg){const old=structuredClone(S);const put1=d=>{for(const c of COLS)S[c]=raw[c]=d[c];save();render()};if(dlg.open)dlg.close();put1(data);if(badWrite){put1(old);toast('手机空间不够，没有换');return}
   LS.set('backN',Date.now());toast(`${msg}：${tally(data)}`,Object.keys(old.habits).length||Object.keys(old.tasks).length?()=>put1(old):null)}
 const pasteBox='<div class="f"><span>把复制的备份贴在这里</span><textarea id="bkin" rows="4" autocapitalize="off" autocorrect="off" spellcheck="false" style="font-size:16px"></textarea></div><div class="row"><button class="act" data-paste>放进来</button><label class="act alt" style="display:grid;place-items:center;cursor:pointer">选备份文件<input id="bkfile" type="file" accept=".json,application/json,text/plain" style="position:absolute;opacity:0;width:1px;height:1px"></label></div>';
+const verLine=()=>`<div class="row" style="justify-content:space-between;color:var(--dim);font-size:14px"><span>版本 ${esc(window.DAKA_V||'')}</span><button class="lnk" data-upd>检查更新</button></div>`;
+async function checkNew(){toast('正在看有没有新版本');const x=await(window.dakaUpdate?window.dakaUpdate().catch(()=>'off'):'off');toast(x==='same'?'已经是最新的了':x==='new'?'有新版本，正在换上':'没连上网，联网后再试')}
 function backSheet(){const at=LS.get('backAt');sheet('备份',`<p>${tally(S)}。${OFF?at?`上次备份：${nice(iso(new Date(at)))}。`:'还没有备份过。':''}</p>
   ${OFF?'<p>记录只存在这台手机里。删掉 app 或换手机之前，先存一份到“文件”或 iCloud。</p><div class="row"><button class="act" data-x="file">存成文件</button><button class="act alt" data-x="copy">复制文字</button></div>':'<p>把全部记录复制成一段文字，可以存进备忘录，也能贴进离线版。</p><div class="row"><button class="act" data-x="copy">复制全部记录</button><button class="act alt" data-x="copyhab">只复制打卡</button></div>'}
-  <textarea id="bk" hidden readonly rows="3" aria-label="备份内容" style="font-size:16px">${esc(pack())}</textarea>${OFF?'<h3>从备份恢复</h3>'+pasteBox:''}`,null);
+  <textarea id="bk" hidden readonly rows="3" aria-label="备份内容" style="font-size:16px">${esc(pack())}</textarea>${OFF?'<h3>从备份恢复</h3>'+pasteBox+verLine():''}`,null);
   sheetX=k=>k==='file'?fileBack():copyBack(k==='copyhab')}
 document.addEventListener('change',async e=>{if(e.target.id==='bkfile'&&e.target.files[0])restore(await e.target.files[0].text())});
 const overdue=()=>{if(!OFF||!hasData())return false;let n=LS.get('backN');if(!n){n=Date.now();LS.set('backN',n)}return Date.now()-n>14*864e5};
@@ -566,7 +569,7 @@ const phone=/iPhone|iPad|iPod/.test(navigator.userAgent)||navigator.maxTouchPoin
 let blank=false;
 function welcome(){if(!OFF||hasData()||blank)return'';
   if(phone&&!installed)return`<div class="empty" style="color:var(--ink)"><h2>先把它放到主屏幕</h2><ol style="padding-left:22px;display:grid;gap:8px"><li>点 Safari 的分享按钮</li><li>选“添加到主屏幕”</li><li>从主屏幕的新图标打开，再把记录搬进来</li></ol><p>主屏幕上的 app 和 Safari 各存各的，所以记录要在那边放。</p></div>`;
-  return`<div class="sheet" style="padding-inline:0"><h2>把原来的记录搬过来</h2><ol style="padding-left:22px;margin:0;display:grid;gap:6px"><li>打开原来在 Claude 里的那个，进“打卡”，点最下面的“备份全部记录”</li><li>点“复制全部记录”，不要旧待办就点“只复制打卡”</li><li>回到这里贴上</li></ol>${pasteBox}<button class="lnk" data-blank style="justify-self:start">没有记录，从空白开始</button></div>`}
+  return`<div class="sheet" style="padding-inline:0"><h2>把原来的记录搬过来</h2><ol style="padding-left:22px;margin:0;display:grid;gap:6px"><li>打开原来在 Claude 里的那个，进“打卡”，点最下面的“备份全部记录”</li><li>点“复制全部记录”，不要旧待办就点“只复制打卡”</li><li>回到这里贴上</li></ol>${pasteBox}<button class="lnk" data-blank style="justify-self:start">没有记录，从空白开始</button>${verLine()}</div>`}
 
 /* ---------- render + events ---------- */
 function render(){const td=tab==='todo';$('#headTodo').hidden=!td;$('#headHab').hidden=td;$('#todoTools').hidden=!td;$('#find').hidden=view!=='proj';
@@ -590,7 +593,7 @@ document.addEventListener('click',e=>{const b=e.target.closest('button');if(!b||
   else if(d.mon){month=shift(month,+d.mon);render()}
   else if(d.see)seeSheet(d.see);else if(d.inc){const h=hab(d.inc);if(val(h.id,today())+1===h.target)party(b,h.color);inc(h.id,today())}else if(d.tick||d.gd){const h=d.tick?hab(d.tick):gymStat().h,day=d.gd||today();if(h.kind!=='period'&&!val(h.id,day))party(b,h.color);tick(h.id,day)}
   else if(b.id==='mini')$('#focus').hidden=false;else if('hide'in d)$('#focus').hidden=true;else if('stop'in d)stopTimer();
-  else if(d.hab)habSheet(d.hab);else if('gym'in d)gymSheet();else if('back'in d)backSheet();else if('paste'in d){const v=$('#bkin').value;v.trim()?restore(v):toast('先把备份贴进上面的框里')}else if('blank'in d){blank=true;render()}
+  else if(d.hab)habSheet(d.hab);else if('gym'in d)gymSheet();else if('back'in d)backSheet();else if('paste'in d){const v=$('#bkin').value;v.trim()?restore(v):toast('先把备份贴进上面的框里')}else if('upd'in d)checkNew();else if('blank'in d){blank=true;render()}
   else if('close'in d){document.activeElement?.blur();const si=$('#sub_in');if(si?.value.trim())$('#subf').requestSubmit();dlg.close()}else if(d.x)sheetX(...d.x.split(':'))});
 let seen=today();const roll=()=>{if(today()===seen)return;if(month===seen.slice(0,7))month=today().slice(0,7);if(day===seen)day=today();seen=today();if(!dlg.open)render()};setInterval(roll,30000);
 addEventListener('visibilitychange',()=>{if(!document.hidden){flush();roll()}});addEventListener('online',flush);
