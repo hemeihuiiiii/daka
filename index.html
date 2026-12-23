@@ -8,7 +8,7 @@
 <meta name="robots" content="noindex"><meta name="theme-color" media="(prefers-color-scheme:light)" content="#cdebd2"><meta name="theme-color" media="(prefers-color-scheme:dark)" content="#1c3529">
 <meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="打卡">
 <link rel="manifest" href="manifest.webmanifest"><link rel="apple-touch-icon" href="icon-180.png"><link rel="icon" href="icon-192.png">
-<script>window.DAKA_OFFLINE=true;window.DAKA_V='12/23 14:36';if("serviceWorker"in navigator){const sw=navigator.serviceWorker,had=!!sw.controller;let fresh=false,asked=false;
+<script>window.DAKA_OFFLINE=true;window.DAKA_V='12/23 19:18';if("serviceWorker"in navigator){const sw=navigator.serviceWorker,had=!!sw.controller;let fresh=false,asked=false;
 addEventListener("load",()=>sw.register("sw.js",{updateViaCache:"none"}).then(r=>addEventListener("visibilitychange",()=>{if(!document.hidden)r.update().catch(()=>{})})).catch(()=>{}));
 // a new version loads when the app is put away or brought back, never over half-typed text
 const swap=()=>{if(fresh&&!document.querySelector("dialog[open]")&&![...document.querySelectorAll("input,textarea")].some(x=>x.type!=="file"&&x.value))location.reload()};
@@ -58,6 +58,10 @@ section{padding-block:14px 6px}
 .body{flex:1;text-align:left;padding-block:13px;min-height:52px}.body b{font-weight:500;display:block;overflow-wrap:anywhere}.done>.body b{text-decoration:line-through;color:var(--dim)}
 .meta{display:flex;flex-wrap:wrap;gap:4px 8px;font-size:13.5px;color:var(--dim);align-items:center}.meta .lv{color:var(--p);font-weight:600}.meta .late{color:var(--hot)}
 .roll{background:light-dark(#fbe3a1,#5a4714);color:light-dark(#5c4200,#fbe3a1);border-radius:7px;padding:1px 8px;font-weight:600}
+.next{background:var(--band);border-radius:22px;padding:14px 16px 6px;margin-block:12px 8px}.next h2{font-size:19px}.next .task{flex:1;border:0}.next .body b{font-size:18px;font-weight:600}.next .meta{color:light-dark(#3f5c4e,#b5cbbf)}.rk{display:flex;align-items:flex-start}.rk+.rk{border-top:1px solid light-dark(#b4dabb,#2f5040)}
+.no{flex:none;width:28px;height:28px;border-radius:50%;background:var(--acc);color:var(--accink);display:grid;place-items:center;font-weight:600;font-size:15px}.rk>.no{margin:12px 14px 0 0}.no.off{background:none;border:2px dashed var(--dim)}
+.ask{display:grid;gap:2px;width:100%;text-align:left;background:var(--card);border-radius:14px;padding:12px 16px;margin-block:6px 10px}.ask b{font-size:18px;font-weight:600;color:var(--acc)}.ask small{font-size:14px;color:var(--dim)}
+.pickrow{display:flex;align-items:center;gap:14px;width:100%;min-height:60px;text-align:left;border-bottom:1px solid var(--line);padding-block:8px}.pickrow b{display:block;font-weight:500;overflow-wrap:anywhere}.pickrow small{font-size:13.5px;color:var(--dim)}
 .rolled{background:light-dark(#fdf4da,#2e2814);border-radius:22px;padding:14px 16px 4px;margin-block:12px 8px}.rolled .task{border-color:light-dark(#efdfae,#4c4120)}.task .act.re{align-self:center;margin-left:8px;padding:0 12px;background:light-dark(#fbe3a1,#5a4714);color:light-dark(#5c4200,#fbe3a1)}
 .tag{background:var(--t);color:var(--d);border-radius:7px;padding:1px 8px;font-size:13.5px;font-weight:500}
 .blocked>.body b{color:var(--dim)}
@@ -348,19 +352,27 @@ function row(t,o={}){const b=blockers(t),pa=par(t),m=[],late=!t.done&&t.due&&t.d
   if(t.note)m.push('<span>有备注</span>');
   return`<div class="task p${+t.pri} ${t.done?'done':''} ${b.length&&!t.done?'blocked':''}"><button class="ck" data-ck="${esc(t.id)}" aria-label="${t.done?'取消完成':'完成'} ${esc(t.title)}"><i></i></button><button class="body" data-task="${esc(t.id)}"><b>${esc(t.title)}</b><span class="meta">${m.join('')}</span></button>${(o.place||o.today&&late)&&!t.done?`<button class="act ${late?'re':''}" data-pick="${esc(t.id)}">排时间</button>`:''}</div>`}
 const sec=(h,ts,sub='',o)=>ts.length?`<section><div class="sh"><h2>${h}</h2><span>${sub}</span></div>${ts.map(t=>row(t,o)).join('')}</section>`:'';
-const fold=(k,h,ts)=>ts.length?`<button class="go" data-dn="_${k}" aria-expanded="${openDone.has('_'+k)}"><span>${h} ${ts.length} 件</span><span>${openDone.has('_'+k)?'收起':'展开'}</span></button>${openDone.has('_'+k)?ts.map(t=>row(t)).join(''):''}`:'';
+const fold=(k,h,ts,o)=>ts.length?`<button class="go" data-dn="_${k}" aria-expanded="${openDone.has('_'+k)}"><span>${h} ${ts.length} 件</span><span>${openDone.has('_'+k)?'收起':'展开'}</span></button>${openDone.has('_'+k)?ts.map(t=>row(t,o)).join(''):''}`:'';
 const isDay=(ms,d)=>ms&&iso(new Date(ms))===d;
 const shopList=()=>T().filter(t=>t.shop||t.items.length);
 const shopLeft=()=>shopList().filter(t=>!t.done).reduce((n,t)=>n+(t.items.length?t.items.filter(i=>!i.done).length:1),0);
+// "next up": today's order is picked by hand and kept for that day only
+const todays=(n=today())=>T().filter(t=>!t.done&&t.due&&t.due<=n&&!urgent(t));
+const ranked=(n=today())=>{const k=S.meta.rank;return k?.day===n?(k.ids||[]).map(get).filter(t=>t&&!t.done&&t.due&&t.due<=n&&!urgent(t)):[]};
+function rankSheet(){const n=today(),old=S.meta.rank?.ids||[],at=t=>{const i=old.indexOf(t.id);return i<0?999:i},list=todays().sort((a,b)=>(S.meta.rank?.day===n?0:at(a)-at(b))||a.pri-b.pri||cmp(a,b)),keep=list.map(t=>t.id);
+  const draw=()=>{const ids=ranked().map(t=>t.id);sheet('今天先做哪件？',`<p>想先做的先点，点一下就编上号，再点一下取消。前三件会显示在“今天”页。</p><div>${keep.map(get).filter(t=>t&&!t.done).map(t=>{const i=ids.indexOf(t.id),late=t.due<n;return`<button class="pickrow" data-x="rk:${esc(t.id)}" aria-pressed="${i>=0}"><span class="no ${i<0?'off':''}">${i<0?'':i+1}</span><span><b>${esc(t.title)}</b><small>${late?'<span class="roll">顺延</span>':t.time?esc(t.time):t.allday?'全天':'时间没定'}</small></span></button>`}).join('')}</div>${ids.length?'<div class="row"><button class="act alt" data-x="rk0">清空重排</button></div>':''}`,null,'排好了');dlg.querySelector('[data-close]').classList.remove('alt');
+    sheetX=(k,id)=>{const now=ranked().map(t=>t.id);put('meta','rank',{day:n,ids:k==='rk0'?[]:now.includes(id)?now.filter(x=>x!==id):[...now,id]});draw()}};draw()}
 function vToday(){const n=today(),all=T(),open=all.filter(t=>!t.done);
   if(!all.length)return`<div class="empty"><h2>把脑子里第一件事写在上面</h2><p>时间、准备步骤、要买的东西可以写在同一句里。点一句试试：</p><div class="wrapchips" style="margin-top:14px">${['周六大扫除 买抹布和垃圾袋 洗窗帘','明天下午3点看牙'].map(x=>`<button class="chip" data-eg="${x}">${x}</button>`).join('')}</div></div>`;
   const hot=open.filter(t=>urgent(t)).sort((a,b)=>a.pri-b.pri||cmp(a,b)),is=new Set(hot.map(t=>t.id)),loose=t=>t.shop&&!t.due,
-  td=open.filter(t=>!is.has(t.id)&&t.due&&t.due<=n&&!loose(t)),timed=td.filter(t=>t.time&&t.due===n).sort(cmp),whole=td.filter(t=>t.allday&&t.due===n),late=td.filter(t=>t.due<n).sort((a,b)=>a.pri-b.pri||cmp(a,b)),free=td.filter(t=>t.due===n&&!t.time&&!t.allday).sort((a,b)=>a.pri-b.pri||cmp(a,b)),
+  td=open.filter(t=>!is.has(t.id)&&t.due&&t.due<=n&&!loose(t)),all1=todays(n),rk=ranked(n),first=rk.length?rk.slice(0,3):all1.length===1?all1:[],up=new Set(first.map(t=>t.id)),loose1=all1.filter(t=>!rk.some(x=>x.id===t.id)).length,pos=t=>{const i=rk.findIndex(x=>x.id===t.id);return i<0?999:i},
+  more=td.filter(t=>t.due===n&&!up.has(t.id)).sort((a,b)=>pos(a)-pos(b)||cmp(a,b)),late=td.filter(t=>t.due<n&&!up.has(t.id)).sort((a,b)=>a.pri-b.pri||cmp(a,b)),
   ups=open.filter(t=>!t.parent&&t.due>n&&(subs(t.id).length||t.pri===2)).sort(cmp).slice(0,4),
   un=open.filter(t=>!is.has(t.id)&&!t.due&&!loose(t)),imp=un.filter(t=>t.pri===2).slice(0,3),dn=all.filter(t=>t.done&&isDay(t.doneAt,n)).sort((a,b)=>b.doneAt-a.doneAt),left=shopLeft();
   return(hot.length?`<div class="hot"><div class="sh"><h2>先做这 ${hot.length} 件</h2></div>${hot.map(t=>row(t,{today:1})).join('')}</div>`:'')+
+  (all1.length?`<div class="next"><div class="sh"><h2>次优先做</h2>${all1.length>1&&rk.length?`<button class="lnk" data-rank>${loose1?`还有 ${loose1} 件没排 ›`:'重新排 ›'}</button>`:''}</div>${first.length?first.map((t,i)=>`<div class="rk"><span class="no">${i+1}</span>${row(t,{today:1})}</div>`).join(''):`<button class="ask" data-rank><b>请排序</b><small>今天有 ${all1.length} 件，点一点先做哪件</small></button>`}</div>`:'')+
   (late.length?`<div class="rolled"><div class="sh"><h2>之前没做完，顺延到今天</h2><span>${late.length} 件</span></div>${late.map(t=>row(t,{today:1})).join('')}</div>`:'')+
-  sec('今天全天',whole,'',{today:1})+sec('今天按时间',timed,'',{today:1})+sec('今天，时间没定',free,'',{today:1})+
+  (rk.length?fold('more','今天其他的事',more,{today:1}):sec('今天其他的事',more,'',{today:1}))+
   (!hot.length&&!td.length?'<div class="empty"><h2>今天没有压着的事</h2><p>新想到的随时记在上面。</p></div>':'')+
   (ups.length?`<section><div class="sh"><h2>快到的日子</h2></div>${ups.map(t=>{const s=subs(t.id),k=s.filter(x=>x.done).length;return`<button class="up hue" ${hs(S.projects[t.projects[0]]?.color??150)} data-task="${esc(t.id)}"><strong>${diff(n,t.due)}<small>天后</small></strong><span><b>${esc(t.title)}</b><small>${nice(t.due)}${t.allday?' 全天':t.time?' '+esc(t.time):''}${s.length?`，准备好 ${k}/${s.length}`:''}</small></span></button>`}).join('')}</section>`:'')+
   sec('不急但重要',imp)+
@@ -584,7 +596,7 @@ document.addEventListener('click',e=>{const b=e.target.closest('button');if(!b||
   if(!ready)return;
   if(d.ck){toggle(d.ck);if(inDlg)again?.()}else if(d.item){const[i,n]=d.item.split('|');toggleItem(i,+n)}
   else if(d.task){if(inDlg)dlg.scrollTop=0;taskSheet(d.task)}else if(d.addsub)taskSheet(d.addsub,true);else if(d.proj)projSheet(d.proj);
-  else if(d.go||d.cal){if(d.go)day=d.go;if(d.cal){cal=d.cal;LS.set('cal',cal)}render()}else if('tray'in d){trayOpen.has(d.tray)?trayOpen.delete(d.tray):trayOpen.add(d.tray);render()}
+  else if(d.go||d.cal){if(d.go)day=d.go;if(d.cal){cal=d.cal;LS.set('cal',cal)}render()}else if('rank'in d)rankSheet();else if('tray'in d){trayOpen.has(d.tray)?trayOpen.delete(d.tray):trayOpen.add(d.tray);render()}
   else if(d.pick){pick=d.pick;if(view!=='plan'){view='plan';day=today()}render();$('.gd').scrollIntoView({block:'center'})}else if('unpick'in d){pick=null;render()}
   else if(d.slot){const r=b.getBoundingClientRect(),t=toT(+d.slot*60+(e.clientY&&e.clientY-r.top>r.height/2?30:0));day=d.sd;pick?place(pick,t):slotSheet(t)}
   else if(d.dn){openDone.has(d.dn)?openDone.delete(d.dn):openDone.add(d.dn);render()}
